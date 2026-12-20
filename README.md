@@ -84,9 +84,10 @@ server: answer valid                   server: answer valid
 ```
 
 The middle step is the same vendor code in both columns. The only difference
-is who asked it, and that is exactly what the server cannot observe. A valid
-answer proves only that *something running as this user reached the
-provider*, not that the genuine game client did.
+is who asked it, and that is exactly what the server cannot observe. Session
+binding proves the answer is fresh, not who requested it. A valid answer
+proves only that *something running as this user reached the provider*, not
+that the genuine game client did.
 
 An analogy: a bouncer asks each guest to stamp their own hand with a stamp the
 guest brought from home. The stamp is real, so the check passes, but it says
@@ -254,7 +255,7 @@ private lab:
 | 1 | `x3.xem` is a packed PE32 module with ordinal-only exports | Static probe output / PE headers | Yes |
 | 2 | The X3 dispatch state is ordinary readable user-mode memory in the game process | `--process` probe | Yes, with the game installed and running |
 | 3 | The provider can be reached from a separate same-user process and returns valid answers | Private lab harness and logs | No — withheld by design |
-| 4 | A live server accepted six consecutive `0xA0` rounds over ~407 s | Single controlled live test | No — withheld by design |
+| 4 | Those answers are accepted end-to-end | Observed in a single controlled test | No — withheld by design |
 | 5 | A universal, version-independent bypass for all servers/builds | Not claimed | — |
 
 A common mistake is to read Level 2 and assume Levels 3 or 4 have been shown
@@ -272,26 +273,9 @@ build guide. They intentionally stop short of a procedure.
   section permissions, and the import mix describe the kind of component it
   is; the oversized writable+executable section tells you that static code is
   only part of the story.
-- Distinguish the host/loader module from the code that actually performs
-  attestation. The exported surface is small and ordinal-only; the provider is
-  reached through inner modules rather than a named export.
-- Treat version-specific values (hashes, offsets, section sizes) as anchors
-  for one build, not universal constants. Re-derive them after an update.
 - Negative observations are informative too: the absence of graphics APIs in
   the import surface, alongside hardware/network/registry enumeration, narrows
   down how the module builds its environment.
-
-### Reasoning about the trust boundary
-
-- Ask where the secret or decision lives. If the answer is computed inside the
-  player's process, ask what the server can observe about *who* invoked it.
-- Separate "the code is hard to read" from "the code is hard to use by a
-  same-user process". Packing raises analysis cost, not the trust boundary.
-- Ask what a valid answer actually proves. Session binding proves freshness;
-  it does not prove the caller is the genuine UI client if another process can
-  drive the same provider in the same session.
-- Consider the cost of reproduction: a finding is stronger when independent
-  reviewers can reproduce it from clear evidence, not just a screenshot.
 
 ### What would strengthen a lab result
 
@@ -303,14 +287,6 @@ build guide. They intentionally stop short of a procedure.
   raw logs private and sanitized.
 - Have a second researcher repeat the work from notes under a coordinated
   disclosure arrangement.
-
-### What this repository deliberately does not contain
-
-- Environment spoofing or host-contract setup
-- Lifecycle call order and initialization recipes
-- Provider invocation or callback-handling code
-- Memory writing, patching, hooking, or injection
-- Answer construction, key material, or network replay steps
 
 ## Recommendations for the vendor
 
@@ -328,7 +304,8 @@ build guide. They intentionally stop short of a procedure.
   this public work.
 - The end-to-end validation was a single controlled test by the author, not a
   claim of stability or universal acceptance.
-- Everything here is specific to the build above and may change.
+- Hashes, offsets, and section sizes are specific to the build above; re-derive
+  them after a game update.
 
 ## Disclosure
 
