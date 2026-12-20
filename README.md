@@ -6,9 +6,9 @@ not a security boundary.
 
 **Scope.** This repository contains a read-only inspection probe and this
 document. It does **not** contain a cheat, bot, signing oracle, memory patcher,
-injector, network code, or steps to reproduce the bypass. The probe never
-writes process memory, calls the anti-cheat, generates answers, or contacts a
-server.
+injector, network code, a build guide, or steps to reproduce the bypass. The
+probe never writes process memory, calls the anti-cheat, generates answers, or
+contacts a server.
 
 ## Summary
 
@@ -19,7 +19,7 @@ server.
 | **Finding** | The provider runs in ordinary user-mode memory. A separate process running as the same Windows user can obtain valid answers from it without the real game client. |
 | **Impact** | A non-genuine client can pass the anti-cheat check, weakening anti-bot and anti-cheat enforcement |
 | **Not affected** | Other players' accounts and data, the game server itself |
-| **Evidence** | Read-only probe (this repo) for the precondition; the end-to-end result was validated by the author in a single controlled test and is not reproducible from this repo by design |
+| **Evidence** | Read-only probe (this repo) for the precondition; the end-to-end result was validated by the author in a single controlled test and is not reproducible from this repo by design (see [Evidence ladder](#evidence-ladder)) |
 
 ## How it works
 
@@ -221,6 +221,96 @@ another build the probe reports a mismatch instead of assuming a layout.
 What it shows is the *precondition* of the finding: the anti-cheat's dispatch
 state is plain user-mode memory visible to a same-user process. It does not
 perform the attestation itself.
+
+## Check it yourself
+
+The claims that can be checked from this repository are deliberately small:
+
+| Claim | How to check |
+|---|---|
+| The analysed module is a PE32 image with five populated ordinal exports | Compare the SHA-256 first, then run `x3_readonly_probe.exe --file ...` or open the file in any PE viewer |
+| The export surface has no names | Inspect exports with `dumpbin /exports` or a PE viewer; populated ordinals have no names |
+| The probe only reads | Review `src/x3_readonly_probe.cpp`: it uses `OpenProcess` with read/query rights, `ReadProcessMemory`, `VirtualQueryEx`, and Toolhelp snapshots; there are no write, injection, or networking calls |
+| The dispatch slot is readable user-mode memory | With the game running, run `x3_readonly_probe.exe --process KnightOnLine.exe` and inspect the reported slot value, page state, and protection |
+| The offset is build-specific | Run the probe against a different `x3.xem` build or after a game update; it reports a mismatch or zero slot instead of assuming success |
+
+Useful checks:
+
+```powershell
+Get-FileHash "C:\NTTGame\KnightOnlineEn\XIGNCODE\x3.xem" -Algorithm SHA256
+Select-String -Path .\src\x3_readonly_probe.cpp -Pattern 'WriteProcessMemory\(|VirtualProtectEx\(|CreateRemoteThread\(|WinHttp|WinInet'
+```
+
+The hash should match the value above (hex case is irrelevant), and the source
+search should print nothing.
+
+## Evidence ladder
+
+It helps to separate what this repository proves from what was observed in a
+private lab:
+
+| Level | Claim | Where evidenced | Reproducible from this repo? |
+|---|---|---|---|
+| 1 | `x3.xem` is a packed PE32 module with ordinal-only exports | Static probe output / PE headers | Yes |
+| 2 | The X3 dispatch state is ordinary readable user-mode memory in the game process | `--process` probe | Yes, with the game installed and running |
+| 3 | The provider can be reached from a separate same-user process and returns valid answers | Private lab harness and logs | No — withheld by design |
+| 4 | A live server accepted six consecutive `0xA0` rounds over ~407 s | Single controlled live test | No — withheld by design |
+| 5 | A universal, version-independent bypass for all servers/builds | Not claimed | — |
+
+A common mistake is to read Level 2 and assume Levels 3 or 4 have been shown
+by the probe alone. The probe demonstrates the precondition; the higher levels
+are stated as author observations with explicit limitations.
+
+## Research hints for reviewers
+
+These are clues for thinking about the problem and testing claims — not a
+build guide. They intentionally stop short of a procedure.
+
+### Reading the module
+
+- Start from the PE headers and imports before reading code. Section names,
+  section permissions, and the import mix describe the kind of component it
+  is; the oversized writable+executable section tells you that static code is
+  only part of the story.
+- Distinguish the host/loader module from the code that actually performs
+  attestation. The exported surface is small and ordinal-only; the provider is
+  reached through inner modules rather than a named export.
+- Treat version-specific values (hashes, offsets, section sizes) as anchors
+  for one build, not universal constants. Re-derive them after an update.
+- Negative observations are informative too: the absence of graphics APIs in
+  the import surface, alongside hardware/network/registry enumeration, narrows
+  down how the module builds its environment.
+
+### Reasoning about the trust boundary
+
+- Ask where the secret or decision lives. If the answer is computed inside the
+  player's process, ask what the server can observe about *who* invoked it.
+- Separate "the code is hard to read" from "the code is hard to use by a
+  same-user process". Packing raises analysis cost, not the trust boundary.
+- Ask what a valid answer actually proves. Session binding proves freshness;
+  it does not prove the caller is the genuine UI client if another process can
+  drive the same provider in the same session.
+- Consider the cost of reproduction: a finding is stronger when independent
+  reviewers can reproduce it from clear evidence, not just a screenshot.
+
+### What would strengthen a lab result
+
+- Repeat the validation across several independent sessions and report every
+  failure, timeout, or rejected round.
+- Include negative controls: stale answers, wrong session state, provider
+  before readiness, and a build with a changed layout.
+- Record the module hash, OS build, timing, and environment for each run; keep
+  raw logs private and sanitized.
+- Have a second researcher repeat the work from notes under a coordinated
+  disclosure arrangement.
+
+### What this repository deliberately does not contain
+
+- Environment spoofing or host-contract setup
+- Lifecycle call order and initialization recipes
+- Provider invocation or callback-handling code
+- Memory writing, patching, hooking, or injection
+- Answer construction, key material, or network replay steps
 
 ## Recommendations for the vendor
 
