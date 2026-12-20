@@ -12,14 +12,15 @@ contacts a server.
 
 ## Summary
 
-| | |
-|---|---|
-| **Class** | CWE-602: client-side enforcement of server-side security |
-| **Component** | X3 anti-cheat (`x3.xem` and its nested modules), attestation provider |
-| **Finding** | The provider runs in ordinary user-mode memory. A separate process running as the same Windows user can obtain valid answers from it without the real game client. |
-| **Impact** | A non-genuine client can pass the anti-cheat check, weakening anti-bot and anti-cheat enforcement |
-| **Not affected** | Other players' accounts and data, the game server itself |
-| **Evidence** | Read-only probe (this repo) for the precondition; the end-to-end result was validated by the author in a single controlled test and is not reproducible from this repo by design (see [Evidence ladder](#evidence-ladder)) |
+The X3 attestation provider runs in ordinary user-mode memory, so a separate
+process running as the same Windows user can obtain valid answers from it
+without the real game client. A non-genuine client can therefore pass the
+anti-cheat check (CWE-602, client-side enforcement of server-side security).
+Other players' accounts and the game server itself are not affected.
+
+The probe in this repo shows the precondition; the end-to-end result was
+observed by the author in a single controlled test and is not reproducible
+from here by design (see [Evidence ladder](#evidence-ladder)).
 
 ## How it works
 
