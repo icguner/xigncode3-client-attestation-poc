@@ -96,13 +96,14 @@ nothing about who is holding it.
 
 ### Threat model
 
-| | |
-|---|---|
-| **Who** | A player with a normal Windows account on their own PC |
-| **Has** | The legitimately installed game and anti-cheat files; a valid game account |
-| **Needs** | No administrator rights, no kernel access, no server-side access |
-| **Can do** | Obtain valid attestation answers without running the real game client |
-| **Cannot do** | Read or change other players' data, attack the server, forge answers for someone else's session |
+The attacker is a player with a normal Windows account on their own PC, a
+legitimately installed copy of the game and anti-cheat, and a valid game
+account. No administrator rights, kernel access, or server-side access are
+needed.
+
+With that, they can obtain valid attestation answers without running the real
+game client. They cannot read or change other players' data, attack the
+server, or forge answers for someone else's session.
 
 ## Technical observations
 
